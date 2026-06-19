@@ -9,45 +9,31 @@ export type Industry =
 
 export type BusinessSize = "1-5" | "5-20" | "20-50" | "50+";
 
-export type DigitalPresence = "None" | "Basic" | "Active" | "Strong";
-
-export type RevenueRange =
-  | ""
-  | "Under $5K"
-  | "$5K–$20K"
-  | "$20K–$50K"
-  | "$50K–$100K"
-  | "$100K+";
-
 export interface BusinessFormData {
-  businessName: string;
+  businessName: string; // Optional in prompt, can be empty string
   industry: Industry;
   businessSize: BusinessSize;
-  monthlyRevenue: RevenueRange;
-  mainChallenge: string;
-  digitalPresence: DigitalPresence;
-}
-
-export interface GrowthPlan {
-  "30_days": string[];
-  "60_days": string[];
-  "90_days": string[];
 }
 
 export interface AnalysisResult {
   score: number;
-  summary: string;
-  problems: string[];
+  primary_diagnosis: string;
   root_causes: string[];
-  quick_wins: string[];
-  growth_plan: GrowthPlan;
+  impact_areas: string[];
+  quick_fixes: string[];
+  growth_plan_30_days: string[];
+  growth_plan_90_days: string[];
   consultant_insight: string;
+  industry_benchmark: string[];
+  future_outcome_simulation: string;
 }
 
 export interface StoredReport {
   formData: BusinessFormData;
+  answers: Record<string, string>;
   result: AnalysisResult;
   generatedAt: string;
 }
 
-export const STORAGE_KEY = "growthpilot-last-report";
+export const STORAGE_KEY = "growth-diagnosis-ai-report";
+

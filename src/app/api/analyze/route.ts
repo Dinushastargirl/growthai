@@ -3,21 +3,27 @@ import OpenAI from "openai";
 import { buildAnalysisPrompt } from "@/lib/prompt";
 import type { AnalysisResult, BusinessFormData } from "@/types/analysis";
 
-function getOpenAIClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+function getOpenAIClient(customApiKey?: string) {
+  // Try custom API key if provided by user in header or request, otherwise fallback to server env
+  const apiKey = customApiKey || process.env.OPENAI_API_KEY;
+  return new OpenAI({ apiKey });
 }
 
-function validateFormData(data: unknown): data is BusinessFormData {
-  if (!data || typeof data !== "object") return false;
-  const d = data as Record<string, unknown>;
+function validateRequest(body: unknown): body is { formData: BusinessFormData; answers: Record<string, string> } {
+  if (!body || typeof body !== "object") return false;
+  const b = body as Record<string, unknown>;
+
+  const fd = b.formData;
+  if (!fd || typeof fd !== "object") return false;
+  const d = fd as Record<string, unknown>;
+
+  const answers = b.answers;
+  if (!answers || typeof answers !== "object") return false;
+
   return (
     typeof d.businessName === "string" &&
-    d.businessName.trim().length > 0 &&
     typeof d.industry === "string" &&
-    typeof d.businessSize === "string" &&
-    typeof d.mainChallenge === "string" &&
-    d.mainChallenge.trim().length > 0 &&
-    typeof d.digitalPresence === "string"
+    typeof d.businessSize === "string"
   );
 }
 
@@ -27,12 +33,15 @@ function parseAnalysisResponse(content: string): AnalysisResult {
 
   if (
     typeof parsed.score !== "number" ||
-    typeof parsed.summary !== "string" ||
-    !Array.isArray(parsed.problems) ||
+    typeof parsed.primary_diagnosis !== "string" ||
     !Array.isArray(parsed.root_causes) ||
-    !Array.isArray(parsed.quick_wins) ||
-    !parsed.growth_plan ||
-    typeof parsed.consultant_insight !== "string"
+    !Array.isArray(parsed.impact_areas) ||
+    !Array.isArray(parsed.quick_fixes) ||
+    !Array.isArray(parsed.growth_plan_30_days) ||
+    !Array.isArray(parsed.growth_plan_90_days) ||
+    typeof parsed.consultant_insight !== "string" ||
+    !Array.isArray(parsed.industry_benchmark) ||
+    typeof parsed.future_outcome_simulation !== "string"
   ) {
     throw new Error("Invalid analysis structure from AI");
   }
@@ -42,34 +51,42 @@ function parseAnalysisResponse(content: string): AnalysisResult {
 
 export async function POST(request: Request) {
   try {
-    if (!process.env.OPENAI_API_KEY) {
-      return NextResponse.json(
-        { error: "OpenAI API key is not configured. Add OPENAI_API_KEY to .env.local" },
-        { status: 500 },
-      );
-    }
-
+    const customKey = request.headers.get("x-openai-api-key") || undefined;
     const body = await request.json();
 
-    if (!validateFormData(body)) {
+    if (!validateRequest(body)) {
       return NextResponse.json(
-        { error: "Invalid form data. Business name and main challenge are required." },
+        { error: "Invalid diagnostic data. Business basic details and answers are required." },
         { status: 400 },
       );
     }
 
-    const openai = getOpenAIClient();
+    const { formData, answers } = body;
+
+    // Check if we have an API key (either from request header or server env)
+    const apiKey = customKey || process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          error: "API_KEY_MISSING",
+          message: "OpenAI API key is not configured. Please supply an API key to run the diagnosis.",
+        },
+        { status: 401 }
+      );
+    }
+
+    const openai = getOpenAIClient(apiKey);
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [
         {
           role: "system",
           content:
-            "You are GrowthPilot AI, a senior SME business consultant. Always respond with valid JSON only.",
+            "You are Growth Diagnosis AI, a professional SME consulting diagnostic system. Always respond with valid JSON only.",
         },
         {
           role: "user",
-          content: buildAnalysisPrompt(body),
+          content: buildAnalysisPrompt(formData, answers),
         },
       ],
       temperature: 0.7,

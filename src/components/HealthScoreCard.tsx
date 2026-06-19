@@ -6,8 +6,8 @@ interface HealthScoreCardProps {
 }
 
 function getScoreColor(score: number) {
-  if (score >= 70) return { ring: "from-emerald-400 to-teal-500", text: "text-emerald-600", bg: "bg-emerald-50", label: "Healthy" };
-  if (score >= 45) return { ring: "from-amber-400 to-orange-500", text: "text-amber-600", bg: "bg-amber-50", label: "Needs Attention" };
+  if (score >= 71) return { ring: "from-emerald-400 to-teal-500", text: "text-emerald-600", bg: "bg-emerald-50", label: "Healthy" };
+  if (score >= 41) return { ring: "from-amber-400 to-orange-500", text: "text-amber-600", bg: "bg-amber-50", label: "Stable but weak" };
   return { ring: "from-red-400 to-rose-500", text: "text-red-600", bg: "bg-red-50", label: "Critical" };
 }
 
